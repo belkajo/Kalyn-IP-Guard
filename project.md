@@ -2,27 +2,26 @@
 
 ## Purpose
 
-Centralize local IP ban observations and independent reputation checks, then synchronize confirmed malicious IPs to a rolling Cloudflare custom IP list. Run background processing on worker host and keep the HAProxy request path independent of external services.
+Centralize local IP ban observations and independent reputation checks, then synchronize confirmed malicious IPs to a rolling Cloudflare custom IP list. Run background processing on the worker host and keep the HAProxy request path independent of external services.
 
 ## Existing infrastructure
 
-- HAProxy host runs pfSense and HAProxy. The `public-https` stick table records ban expiry and strikes. Active bans with at least five strikes qualify for collection.
-- A restricted `collector` SSH account can run `/usr/local/bin/collect-bans`. The developer reports that key authentication and the command have been tested from worker host.
-- MySQL Router at `host.example.invalid:6446` provides read/write access to the existing MySQL 8.4 cluster. The developer specifies TLS for database connections.
-- Cloudflare and the existing Loki, Grafana and Prometheus infrastructure are available. Valkey is outside the current scope.
+- A HAProxy host exposes qualifying bans through a restricted SSH command. The collector reads the command and connection details from configuration.
+- An existing MySQL 8.4 cluster is accessed through a TLS-enabled router.
+- Cloudflare and existing monitoring infrastructure are available.
 
 ## Components
 
 Python is the agreed implementation language. The developer has prepared a local `.venv`.
 
-The initial implementation provides synchronous SQLAlchemy models, Alembic migrations for MySQL, a one-shot HAProxy collector and an AbuseIPDB checker. Scheduling and Cloudflare synchronization remain future work. See the [user guide](README.md) for commands.
+The implementation provides synchronous SQLAlchemy models, Alembic migrations for MySQL, a one-shot HAProxy collector, an AbuseIPDB checker and a dangerous-list update command. A five-minute cron example is documented. Historical event logging and Cloudflare synchronization remain future work. See the [user guide](README.md) for commands.
 
-1. A worker host collector queries the HAProxy script about every five minutes, validates and normalizes IPs, and distinguishes an empty table from a failed query.
-2. MySQL stores current IP state and historical changes.
-3. A reputation checker queries AbuseIPDB within its quota. Cloudflare eligibility requires both a qualifying local ban and independent confirmation. No abuse reports are submitted automatically.
-4. A synchronizer manages a rolling Cloudflare IP list, verifies asynchronous operations and preserves history in MySQL.
+1. The worker collector queries the HAProxy script, validates and normalizes IPs, and distinguishes an empty response from a failed query. Periodic scheduling is planned.
+2. MySQL stores first and last qualifying observations and the latest reputation result in `blocked_ips`. Individual events are not yet recorded.
+3. The reputation checker queries AbuseIPDB and respects rate-limit pauses. No abuse reports are submitted automatically.
+4. The dangerous-list command maintains `dangerous_ips` using scores in `blocked_ips`. Cloudflare synchronization remains planned.
 
-See [architecture discussion](docs/architecture.md) for proposals and decisions still needed, and the [database schema proposal](docs/database/schema.md) for the proposed tables.
+See the [architecture discussion](docs/architecture.md) for proposals and decisions still needed, and the [database schema](docs/database/schema.md) for the implemented tables and migration history.
 
 ## Change boundaries
 

@@ -18,7 +18,6 @@ from .config import ConfigurationError, required, settings
 from .database import create_database_engine, upsert_blocked_ips
 
 
-REMOTE_COMMAND = 'sudo -n /bin/sh /usr/local/bin/collect-bans'
 HEADER = re.compile(r'# table:\s*public-https,\s*type:\s*ipv6,\s*size:\s*\d+,\s*used:\s*(\d+)')
 RECORD = re.compile(r'0x[0-9a-fA-F]+:\s+(.+)')
 
@@ -65,12 +64,21 @@ def parse_response(output, now=None):
 
 
 def fetch_response(values):
+    host = required(values, 'SSH_HOST')
+    user = required(values, 'SSH_USER')
+    remote_command = required(values, 'SSH_REMOTE_COMMAND')
+    if not re.fullmatch(r'[A-Za-z0-9_.:%-]+', host) or host.startswith('-'):
+        raise ConfigurationError('Invalid SSH_HOST')
+    if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_.-]*', user):
+        raise ConfigurationError('Invalid SSH_USER')
+    if not remote_command.strip() or any(ord(character) < 32 or ord(character) == 127 for character in remote_command):
+        raise ConfigurationError('Invalid SSH_REMOTE_COMMAND')
     key = Path(required(values, 'SSH_KEY_PATH')).expanduser().resolve()
     if not key.is_file():
         raise ConfigurationError('SSH_KEY_PATH must point to an SSH key file')
     command = ['ssh', '-i', str(key), '-o', 'BatchMode=yes', '-o', 'IdentitiesOnly=yes',
                '-o', 'StrictHostKeyChecking=yes', '-o', 'ConnectTimeout=10',
-               'collector@host.example.invalid', REMOTE_COMMAND]
+               f'{user}@{host}', remote_command]
     try:
         result = subprocess.run(command, capture_output=True, text=True, timeout=30, check=False)
     except (OSError, subprocess.TimeoutExpired):

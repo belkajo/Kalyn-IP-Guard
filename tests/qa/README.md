@@ -14,6 +14,8 @@ Lock lifecycle tests use subprocesses and a temporary `HOME`. They check cleanup
 
 Reputation policy tests exercise the score threshold of 80 and the seven-day refresh boundary using fixed UTC timestamps. An IP with no successful check is due immediately. The migration tests check the AbuseIPDB additions at revision `0002_abuseipdb` and the subsequent removal of only the two public blacklist columns. They also check that the current model retains the AbuseIPDB fields and excludes the removed fields. These tests do not call AbuseIPDB or MySQL.
 
+The reputation failure tests mock HTTP and database access. A 422 response must skip only that IP without saving a check time, while 401, 403 and service failures stop processing. SSH settings tests mock the SSH process and check `SSH_HOST`, `SSH_USER`, `SSH_REMOTE_COMMAND` and `SSH_KEY_PATH`. Missing or nonexistent key paths must fail before SSH starts. No SSH connection is made.
+
 Dangerous-list tests use an in-memory SQLite fixture to check the strict score threshold above 80 for new entries, duplicate prevention, `added_at` updates and the model's unique foreign key. The command removes entries with scores below 80 or NULL, retains scores of 80 or higher, and leaves blocked IP history untouched. Existing entries with a score of 80 refresh from a newer `last_seen_at`. Cleanup and promotion can be rolled back together. Migration tests use matching and unmatched legacy rows and mock MySQL-specific constraint and removal operations to verify backfill and refusal before destructive DDL. These tests do not replace a MySQL migration test.
 
 ## Further verification

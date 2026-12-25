@@ -1,6 +1,6 @@
 # MySQL schema
 
-The initial Alembic revision creates two tables in the configured existing MySQL 8.4 database. The SQLAlchemy models live in `threat_guard/models.py`. The setup command has not been run against a live database.
+The Alembic revisions define two application tables in the configured existing MySQL 8.4 database. The SQLAlchemy models live in `threat_guard/models.py`. The live database state is not established by these files.
 
 ## `blocked_ips`
 
@@ -33,11 +33,11 @@ Revision `0002_abuseipdb` adds the two nullable AbuseIPDB columns and a score ra
 
 Revision `0004_link_dangerous_ips` matches existing dangerous IPs to blocked IPs, preserves IDs and timestamps, and replaces the redundant IP column with a unique foreign key. It stops before destructive DDL if any row has no match. The downgrade reconstructs IP bytes through the foreign key. MySQL DDL can partially commit, so back up first and pause writers during the migration. Inspect the schema before retrying an interrupted migration.
 
-To inspect the initial SQL offline, run `python -m alembic upgrade head --sql`.
+To inspect the SQL for all migrations offline, run `python -m alembic upgrade head --sql`.
 
 ## Future work
 
-Historical events, Cloudflare synchronization and retention remain open decisions. AbuseIPDB scores of at least 80 are confirmed and successful checks are due for refresh after seven days. Add schema changes through new Alembic revisions after review.
+Individual historical events, Cloudflare synchronization and retention remain open decisions. The checker confirms scores of at least 80, while the dangerous-list command promotes new entries only above 80. Successful checks are due for refresh after seven days. Add schema changes through new Alembic revisions after review.
 
 ## Connection security
 

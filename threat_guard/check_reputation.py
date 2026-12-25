@@ -87,6 +87,8 @@ def check_address(address, api_key):
             raise QuotaExceeded(retry_time(error.headers, time.time())) from None
         if error.code in (401, 403):
             raise CheckError('AbuseIPDB authentication or permission failed') from None
+        if error.code == 422:
+            raise InvalidResponse('AbuseIPDB rejected this address', error.headers) from None
         raise CheckError(f'AbuseIPDB returned HTTP {error.code}') from None
     except (URLError, TimeoutError, OSError):
         raise CheckError('AbuseIPDB request failed') from None

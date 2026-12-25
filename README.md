@@ -1,6 +1,6 @@
 # Kalyn Threat Guard
 
-Collect qualifying HAProxy bans on worker host and check their AbuseIPDB reputation. The collector and checker update `blocked_ips` only. The separate `dangerous_ips` table is reserved for the independently maintained list.
+Collect qualifying HAProxy bans on the worker host and check their AbuseIPDB reputation. The collector and checker update `blocked_ips` only. A separate command maintains `dangerous_ips` using the stored scores.
 
 ## Installation
 
@@ -11,17 +11,20 @@ python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 ```
 
-Configure `.env` in the project root or supply environment variables. Environment variables take precedence. The simple `.env` reader supports `KEY=value` and optional surrounding quotes, without variable expansion. Protect the file with mode `600`.
+Copy `.env.example` to `.env` and configure it in the project root, or supply environment variables. Environment variables take precedence. The simple `.env` reader supports `KEY=value` and optional surrounding quotes, without variable expansion. Protect the file with mode `600`.
 
 | Setting | Purpose |
 | --- | --- |
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` | Existing MySQL database connection |
 | `DE_PASS` | Existing password setting name |
 | `DB_SSL_CA` | Path to the trusted CA certificate for MySQL |
-| `SSH_KEY_PATH` | Absolute path to the dedicated SSH private key on worker host |
+| `SSH_HOST` | HAProxy host reachable over SSH |
+| `SSH_USER` | Restricted SSH account |
+| `SSH_REMOTE_COMMAND` | Authorized remote command that returns the HAProxy table |
+| `SSH_KEY_PATH` | Absolute path to the dedicated SSH private key |
 | `ABUSEIPDB_API_KEY` | AbuseIPDB API key for reputation checks |
 
-The MySQL connection requires TLS, certificate verification and a matching server hostname. The HAProxy host host key must already be trusted in the running user's SSH `known_hosts` file. The private key stays in its own protected file.
+The MySQL connection requires TLS, certificate verification and a matching server hostname. The remote host key must already be trusted in the running user's SSH `known_hosts` file. The private key stays in its own protected file.
 
 ## Usage
 
@@ -37,13 +40,13 @@ Revision `0003_remove_public_blacklist` drops the unused public blacklist fields
 
 Revision `0004_link_dangerous_ips` links existing dangerous entries to blocked IPs. Unmatched entries stop the migration before destructive changes. Back up and pause writers before applying it because MySQL DDL can partially commit.
 
-To inspect the initial migration SQL without connecting to MySQL, run
+To inspect the SQL for all migrations without connecting to MySQL, run
 
 ```sh
 .venv/bin/python -m alembic upgrade head --sql
 ```
 
-To query HAProxy host without writing to MySQL, run
+To query the HAProxy host without writing to MySQL, run
 
 ```sh
 .venv/bin/python -m threat_guard.collect --dry-run
@@ -82,6 +85,20 @@ An offline capture can be parsed with
 ```sh
 .venv/bin/python -m threat_guard.collect --input-file capture.txt --dry-run
 ```
+
+## Scheduling
+
+For five-minute runs, add these example cron entries for the worker user after deployment approval. Replace the project path with the absolute deployment path.
+
+```cron
+*/5 * * * * cd /path/to/kalyn-threat-guard && .venv/bin/python -m threat_guard.collect
+1-59/5 * * * * cd /path/to/kalyn-threat-guard && .venv/bin/python -m threat_guard.check_reputation
+2-59/5 * * * * cd /path/to/kalyn-threat-guard && .venv/bin/python -m threat_guard.update_dangerous
+```
+
+Each command rejects overlapping runs of itself. The staggered times allow the next cycle to pick up results from a longer run. The updater uses the latest successfully stored scores, including when a check fails. Cloudflare synchronization is the next development phase and is not implemented.
+
+## Offline tests
 
 Run offline tests with
 

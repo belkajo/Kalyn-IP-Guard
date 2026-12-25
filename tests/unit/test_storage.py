@@ -75,11 +75,23 @@ class StorageTests(unittest.TestCase):
 
 class CollectionTests(unittest.TestCase):
     @patch('threat_guard.collect.subprocess.run')
+    def test_invalid_ssh_settings_do_not_start_a_process(self, run):
+        values = {'SSH_HOST': 'example.invalid', 'SSH_USER': 'collector',
+                  'SSH_REMOTE_COMMAND': 'collect', 'SSH_KEY_PATH': '/test/key'}
+        for setting, value in [('SSH_HOST', '-oProxyCommand=invalid'),
+                               ('SSH_USER', 'user@other'),
+                               ('SSH_REMOTE_COMMAND', 'collect\nother')]:
+            with self.subTest(setting=setting), self.assertRaises(ConfigurationError):
+                fetch_response({**values, setting: value})
+        run.assert_not_called()
+
+    @patch('threat_guard.collect.subprocess.run')
     @patch('threat_guard.collect.Path.is_file', return_value=True)
     def test_ssh_failure_is_not_an_empty_result(self, is_file, run):
         run.return_value.returncode = 255
         with self.assertRaises(CollectionError):
-            fetch_response({'SSH_KEY_PATH': '/test/key'})
+            fetch_response({'SSH_HOST': 'example.invalid', 'SSH_USER': 'test-user',
+                            'SSH_REMOTE_COMMAND': 'collect', 'SSH_KEY_PATH': '/test/key'})
         self.assertEqual(run.call_args.kwargs['timeout'], 30)
 
     def test_filtered_header_used_is_total_table_size_not_result_count(self):
