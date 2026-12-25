@@ -10,8 +10,8 @@ The initial Alembic revision creates two tables in the configured existing MySQL
 | `ip` | `VARBINARY(16)` unique, not null | Canonical IP address |
 | `first_seen_at` | `DATETIME(6)` not null | First qualifying observation |
 | `last_seen_at` | `DATETIME(6)` not null | Most recent qualifying observation |
-| `public_blacklist_listed` | `BOOLEAN` nullable | Last successful public blacklist result, or NULL if unchecked |
-| `public_blacklist_checked_at` | `DATETIME(6)` nullable | Time of last successful check |
+| `abuseipdb_score` | `TINYINT UNSIGNED` nullable | Last successful AbuseIPDB score, 0–100 |
+| `abuseipdb_checked_at` | `DATETIME(6)` nullable | Time of last successful AbuseIPDB check |
 
 IPv4 is stored as four bytes and IPv6 as sixteen. IPv4-mapped IPv6 is normalized to IPv4 before writing. Timestamps are UTC. The collector updates only `last_seen_at` on duplicate IPs. Rows absent from a later poll are retained.
 
@@ -20,20 +20,24 @@ IPv4 is stored as four bytes and IPv6 as sixteen. IPv4-mapped IPv6 is normalized
 | Column | Type | Meaning |
 | --- | --- | --- |
 | `id` | `BIGINT UNSIGNED` primary key | Internal identifier |
-| `ip` | `VARBINARY(16)` unique, not null | Canonical IP address |
-| `added_at` | `DATETIME(6)` not null | UTC time the IP entered our dangerous list |
+| `blocked_ip_id` | `BIGINT UNSIGNED` unique, not null, foreign key | Reference to `blocked_ips.id` |
+| `added_at` | `DATETIME(6)` not null | UTC time added or a newer local observation time |
 
-This list is independent of the collector. The policy for adding and removing entries remains to be agreed.
+The update command first removes dangerous entries whose linked score is below 80 or NULL. It retains entries with score 80, then promotes new entries with scores strictly above 80. Existing entries advance `added_at` only when `last_seen_at` is newer. The IP is read through the foreign key to `blocked_ips`, which is never deleted by this command.
 
 ## Migrations
 
 Run `python -m threat_guard.db_setup --apply` after approval to apply pending revisions. Alembic tracks the revision in `alembic_version`. The initial revision creates the two tables and expects them not to exist already. Review any pre-existing tables before applying it. MySQL DDL can commit independently of the surrounding transaction.
 
+Revision `0002_abuseipdb` adds the two nullable AbuseIPDB columns and a score range constraint. Revision `0003_remove_public_blacklist` removes the unused public blacklist columns. Its downgrade recreates nullable columns but cannot recover their former values. Back up any needed data before applying the revision.
+
+Revision `0004_link_dangerous_ips` matches existing dangerous IPs to blocked IPs, preserves IDs and timestamps, and replaces the redundant IP column with a unique foreign key. It stops before destructive DDL if any row has no match. The downgrade reconstructs IP bytes through the foreign key. MySQL DDL can partially commit, so back up first and pause writers during the migration. Inspect the schema before retrying an interrupted migration.
+
 To inspect the initial SQL offline, run `python -m alembic upgrade head --sql`.
 
 ## Future work
 
-Public blacklist provider selection, reputation policy, historical events, Cloudflare synchronization and retention remain open decisions. Add schema changes through new Alembic revisions after review.
+Historical events, Cloudflare synchronization and retention remain open decisions. AbuseIPDB scores of at least 80 are confirmed and successful checks are due for refresh after seven days. Add schema changes through new Alembic revisions after review.
 
 ## Connection security
 

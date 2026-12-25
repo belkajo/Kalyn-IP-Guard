@@ -45,7 +45,7 @@ class MigrationCliTests(unittest.TestCase):
                               env=self.env, capture_output=True, text=True, timeout=30)
 
     def test_renders_initial_mysql_schema_without_credentials(self):
-        result = self.run_module("alembic", "upgrade", "head", "--sql")
+        result = self.run_module("alembic", "upgrade", "0001_initial_lists", "--sql")
         self.assertEqual(result.returncode, 0, result.stderr)
         sql = result.stdout
         for table in ("blocked_ips", "dangerous_ips"):
@@ -67,6 +67,35 @@ class MigrationCliTests(unittest.TestCase):
         result = self.run_module("threat_guard.db_setup")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("--apply", result.stderr)
+
+    def test_reputation_revision_preserves_existing_tables(self):
+        result = self.run_module("alembic", "upgrade", "0002_abuseipdb", "--sql")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        sql = result.stdout
+        for column in ("abuseipdb_score", "abuseipdb_checked_at"):
+            with self.subTest(column=column):
+                self.assertRegex(sql, rf"(?i)ALTER\s+TABLE\s+`?blocked_ips`?\s+ADD\s+COLUMN\s+`?{column}`?\b")
+        for column in ("public_blacklist_listed", "public_blacklist_checked_at"):
+            self.assertRegex(sql, rf"(?i)\b{column}\b")
+        self.assertNotRegex(sql, r"(?i)\bDROP\s+(?:TABLE|COLUMN)\b")
+
+    def test_public_blacklist_removal_only_drops_its_columns(self):
+        result = self.run_module("alembic", "upgrade", "0002_abuseipdb:0003_remove_public_blacklist", "--sql")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        sql = result.stdout
+        drops = re.findall(
+            r"(?i)ALTER\s+TABLE\s+`?blocked_ips`?\s+DROP\s+COLUMN\s+`?(\w+)`?", sql)
+        self.assertCountEqual(drops, ["public_blacklist_listed", "public_blacklist_checked_at"])
+        self.assertEqual(len(re.findall(r"(?i)\bDROP\s+COLUMN\b", sql)), 2)
+        self.assertNotRegex(sql, r"(?i)\b(?:DROP\s+TABLE|ADD\s+COLUMN|MODIFY\s+COLUMN|CHANGE\s+COLUMN|RENAME\s+TABLE)\b")
+        self.assertNotRegex(sql, r"(?i)\babuseipdb_(?:score|checked_at)\b")
+
+    def test_current_model_excludes_public_blacklist_columns(self):
+        from threat_guard.models import BlockedIp
+
+        columns = set(BlockedIp.__table__.columns.keys())
+        self.assertTrue({"abuseipdb_score", "abuseipdb_checked_at"} <= columns)
+        self.assertFalse({"public_blacklist_listed", "public_blacklist_checked_at"} & columns)
 
 
 if __name__ == "__main__":

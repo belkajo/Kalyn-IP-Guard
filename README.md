@@ -1,6 +1,6 @@
 # Kalyn Threat Guard
 
-Collect qualifying HAProxy bans on worker host and retain them in MySQL. The current collector updates `blocked_ips` only. The separate `dangerous_ips` table is reserved for the independently maintained list.
+Collect qualifying HAProxy bans on worker host and check their AbuseIPDB reputation. The collector and checker update `blocked_ips` only. The separate `dangerous_ips` table is reserved for the independently maintained list.
 
 ## Installation
 
@@ -19,6 +19,7 @@ Configure `.env` in the project root or supply environment variables. Environmen
 | `DE_PASS` | Existing password setting name |
 | `DB_SSL_CA` | Path to the trusted CA certificate for MySQL |
 | `SSH_KEY_PATH` | Absolute path to the dedicated SSH private key on worker host |
+| `ABUSEIPDB_API_KEY` | AbuseIPDB API key for reputation checks |
 
 The MySQL connection requires TLS, certificate verification and a matching server hostname. The HAProxy host host key must already be trusted in the running user's SSH `known_hosts` file. The private key stays in its own protected file.
 
@@ -31,6 +32,10 @@ After explicit approval to create tables in the configured existing database, ru
 ```
 
 This runs pending Alembic migrations and records the revision in `alembic_version`. It does not create a database. The initial migration expects the two application tables not to exist already. Existing tables without an Alembic revision require a separate review before migration. MySQL DDL may commit each table independently.
+
+Revision `0003_remove_public_blacklist` drops the unused public blacklist fields. Their values cannot be recovered by downgrading. Back up any needed values before applying it. AbuseIPDB fields are retained.
+
+Revision `0004_link_dangerous_ips` links existing dangerous entries to blocked IPs. Unmatched entries stop the migration before destructive changes. Back up and pause writers before applying it because MySQL DDL can partially commit.
 
 To inspect the initial migration SQL without connecting to MySQL, run
 
@@ -51,6 +56,26 @@ To collect and update the configured database, run
 ```
 
 The collector preserves the first observation time and updates the last observation time for existing IPs. It leaves absent IPs and `dangerous_ips` unchanged. A failed SSH query or invalid response causes no database writes. Overlapping local runs are rejected.
+
+To check new IPs and refresh successful checks after seven days, run
+
+```sh
+.venv/bin/python -m threat_guard.check_reputation
+```
+
+The checker stores the score and successful check time. Scores of 80 or higher count as confirmed. It never submits abuse reports or changes `dangerous_ips`. Rate-limit exhaustion pauses checks until the recorded reset time in `~/.local/state/kalyn-threat-guard/reputation/retry_at`. Failed checks leave the prior result unchanged. The checker uses its own lock.
+
+An invalid response for one address is counted as a failure and the checker continues with later addresses unless the quota is exhausted. The command exits with a nonzero status if any responses were invalid.
+
+To promote IPs with an AbuseIPDB score strictly above 80 to the dangerous list, run
+
+```sh
+.venv/bin/python -m threat_guard.update_dangerous
+```
+
+The command first removes dangerous-list entries whose linked score is below 80 or NULL. Score 80 is retained. It then adds new entries with scores above 80, using the current UTC time. Existing entries update `added_at` only when `last_seen_at` is newer. A score change alone does not update the timestamp. All `blocked_ips` history remains intact.
+
+While collecting, `~/.local/state/kalyn-threat-guard/collect.lock` exists. It is removed on normal exit, exceptions and SIGTERM. After SIGKILL or a crash, the next run recovers the stale marker. The state directory remains in place and is used to guard the lock safely.
 
 An offline capture can be parsed with
 

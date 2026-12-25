@@ -15,7 +15,7 @@ Centralize local IP ban observations and independent reputation checks, then syn
 
 Python is the agreed implementation language. The developer has prepared a local `.venv`.
 
-The initial implementation provides synchronous SQLAlchemy models, an Alembic migration for MySQL and a one-shot HAProxy collector. Scheduling, external reputation checks and Cloudflare synchronization remain future work. See the [user guide](README.md) for commands.
+The initial implementation provides synchronous SQLAlchemy models, Alembic migrations for MySQL, a one-shot HAProxy collector and an AbuseIPDB checker. Scheduling and Cloudflare synchronization remain future work. See the [user guide](README.md) for commands.
 
 1. A worker host collector queries the HAProxy script about every five minutes, validates and normalizes IPs, and distinguishes an empty table from a failed query.
 2. MySQL stores current IP state and historical changes.

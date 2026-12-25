@@ -28,3 +28,23 @@ def upsert_blocked_ips(connection, addresses, observed_at=None):
         statement = statement.on_duplicate_key_update(
             last_seen_at=func.greatest(BlockedIp.last_seen_at, observed_at))
         connection.execute(statement)
+
+
+def due_reputation_ips(connection, checked_before):
+    from sqlalchemy import or_, select
+
+    statement = select(BlockedIp.id, BlockedIp.ip).where(
+        or_(BlockedIp.abuseipdb_checked_at.is_(None),
+            BlockedIp.abuseipdb_checked_at <= checked_before)
+    ).order_by(BlockedIp.abuseipdb_checked_at, BlockedIp.id)
+    return connection.execute(statement).all()
+
+
+def save_reputation(connection, ip_id, address, score, checked_at):
+    from sqlalchemy import update
+
+    statement = update(BlockedIp).where(BlockedIp.id == ip_id, BlockedIp.ip == address.packed).values(
+        abuseipdb_score=score, abuseipdb_checked_at=checked_at)
+    result = connection.execute(statement)
+    if result.rowcount != 1:
+        raise RuntimeError('Blocked IP no longer exists')
