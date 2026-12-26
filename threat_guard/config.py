@@ -46,6 +46,6 @@ def mysql_options(values):
     if not ca.is_file():
         raise ConfigurationError('DB_SSL_CA must point to a readable CA file')
     return dict(host=required(values, 'DB_HOST'), port=port,
-                username=required(values, 'DB_USER'), password=required(values, 'DE_PASS'),
+                username=required(values, 'DB_USER'), password=required(values, 'DB_PASS'),
                 database=required(values, 'DB_NAME'), ssl_ca=str(ca),
                 ssl_verify_cert=True, ssl_verify_identity=True)
