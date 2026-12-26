@@ -12,6 +12,7 @@ The Alembic revisions define two application tables in the configured existing M
 | `last_seen_at` | `DATETIME(6)` not null | Most recent qualifying observation |
 | `abuseipdb_score` | `TINYINT UNSIGNED` nullable | Last successful AbuseIPDB score, 0–100 |
 | `abuseipdb_checked_at` | `DATETIME(6)` nullable | Time of last successful AbuseIPDB check |
+| `cloudflare_item_id` | `VARCHAR(32)` nullable | Last confirmed item ID in the managed Cloudflare list, or NULL if absent |
 
 IPv4 is stored as four bytes and IPv6 as sixteen. IPv4-mapped IPv6 is normalized to IPv4 before writing. Timestamps are UTC. The collector updates only `last_seen_at` on duplicate IPs. Rows absent from a later poll are retained.
 
@@ -33,11 +34,13 @@ Revision `0002_abuseipdb` adds the two nullable AbuseIPDB columns and a score ra
 
 Revision `0004_link_dangerous_ips` matches existing dangerous IPs to blocked IPs, preserves IDs and timestamps, and replaces the redundant IP column with a unique foreign key. It stops before destructive DDL if any row has no match. The downgrade reconstructs IP bytes through the foreign key. MySQL DDL can partially commit, so back up first and pause writers during the migration. Inspect the schema before retrying an interrupted migration.
 
+Revision `0005_cloudflare_item_id` adds the nullable Cloudflare item ID to `blocked_ips`. Existing rows start with NULL. Run the [Cloudflare reconciliation](../cloudflare/synchronization.md) after migration to populate the field. Downgrading removes these local IDs.
+
 To inspect the SQL for all migrations offline, run `python -m alembic upgrade head --sql`.
 
 ## Future work
 
-Individual historical events, Cloudflare synchronization and retention remain open decisions. The checker confirms scores of at least 80, while the dangerous-list command promotes new entries only above 80. Successful checks are due for refresh after seven days. Add schema changes through new Alembic revisions after review.
+Individual historical events and retention remain open decisions. The checker confirms scores of at least 80, while the dangerous-list command promotes new entries only above 80. Successful checks are due for refresh after seven days. Add schema changes through new Alembic revisions after review.
 
 ## Connection security
 

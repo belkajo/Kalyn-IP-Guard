@@ -14,14 +14,15 @@ Centralize local IP ban observations and independent reputation checks, then syn
 
 Python is the agreed implementation language. The developer has prepared a local `.venv`.
 
-The implementation provides synchronous SQLAlchemy models, Alembic migrations for MySQL, a one-shot HAProxy collector, an AbuseIPDB checker and a dangerous-list update command. A five-minute cron example is documented. Historical event logging and Cloudflare synchronization remain future work. See the [user guide](README.md) for commands.
+The implementation provides synchronous SQLAlchemy models, Alembic migrations for MySQL, a one-shot HAProxy collector, an AbuseIPDB checker, a dangerous-list update command and Cloudflare list synchronization. Cron examples are documented. Historical event logging remains future work. See the [user guide](README.md) for commands.
 
 1. The worker collector queries the HAProxy script, validates and normalizes IPs, and distinguishes an empty response from a failed query. Periodic scheduling is planned.
 2. MySQL stores first and last qualifying observations and the latest reputation result in `blocked_ips`. Individual events are not yet recorded.
 3. The reputation checker queries AbuseIPDB and respects rate-limit pauses. No abuse reports are submitted automatically.
-4. The dangerous-list command maintains `dangerous_ips` using scores in `blocked_ips`. Cloudflare synchronization remains planned.
+4. The dangerous-list command maintains `dangerous_ips` using scores in `blocked_ips`.
+5. The hourly Cloudflare sync applies differences for the newest 10,000 dangerous IPs. Daily reconciliation refreshes the last confirmed Cloudflare item IDs stored in `blocked_ips`.
 
-See the [architecture discussion](docs/architecture.md) for proposals and decisions still needed, and the [database schema](docs/database/schema.md) for the implemented tables and migration history.
+See the [architecture discussion](docs/architecture.md) for proposals and decisions still needed, the [Cloudflare plan](docs/cloudflare/synchronization.md) for synchronization and recovery, and the [database schema](docs/database/schema.md) for the implemented tables and migration history.
 
 ## Change boundaries
 

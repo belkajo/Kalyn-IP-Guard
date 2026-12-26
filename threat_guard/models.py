@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, Integer
+from sqlalchemy import CheckConstraint, ForeignKey, Index, Integer, String
 from sqlalchemy.dialects import mysql
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -25,6 +25,7 @@ class BlockedIp(Base):
     last_seen_at: Mapped[datetime] = mapped_column(mysql.DATETIME(fsp=6), nullable=False)
     abuseipdb_score: Mapped[int | None] = mapped_column(mysql.TINYINT(unsigned=True), nullable=True)
     abuseipdb_checked_at: Mapped[datetime | None] = mapped_column(mysql.DATETIME(fsp=6), nullable=True)
+    cloudflare_item_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
 
 
 class DangerousIp(Base):

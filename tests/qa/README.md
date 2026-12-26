@@ -1,5 +1,18 @@
 # Offline acceptance tests
 
+Cloudflare synchronization acceptance tests are in `test_cloudflare_sync.py`.
+After the synchronization module is implemented, run
+
+```sh
+.venv/bin/python -m unittest discover -s tests/qa -p test_cloudflare_sync.py -v
+```
+
+They use a temporary SQLite database, a temporary state directory and a fake
+Cloudflare client. They verify reconciliation, differences, operation ordering,
+failure recovery and the 10,000-record limit. They never use live credentials.
+The fake client supplies the complete list, so HTTP pagination requires a
+separate client-level test.
+
 From the project root, after the collector and setup modules are implemented, run
 
 ```sh
