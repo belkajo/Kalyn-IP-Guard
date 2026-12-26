@@ -16,7 +16,7 @@ Copy `.env.example` to `.env` and configure it in the project root, or supply en
 | Setting | Purpose |
 | --- | --- |
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` | Existing MySQL database connection |
-| `DE_PASS` | Existing password setting name |
+| `DB_PASS` | MySQL database password |
 | `DB_SSL_CA` | Path to the trusted CA certificate for MySQL |
 | `SSH_HOST` | HAProxy host reachable over SSH |
 | `SSH_USER` | Restricted SSH account |

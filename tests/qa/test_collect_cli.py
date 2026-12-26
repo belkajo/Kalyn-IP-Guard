@@ -38,9 +38,9 @@ class CollectorCliTests(unittest.TestCase):
         self.assertCountEqual(actual, expected)
 
     def test_normalizes_and_deduplicates(self):
-        capture = HEADER.format(count=3) + record("::ffff:147.90.54.105")
-        capture += record("147.90.54.105") + record("2001:db8::1")
-        self.assert_addresses(capture, ["147.90.54.105", "2001:db8::1"])
+        capture = HEADER.format(count=3) + record("::ffff:198.51.100.105")
+        capture += record("198.51.100.105") + record("2001:db8::1")
+        self.assert_addresses(capture, ["198.51.100.105", "2001:db8::1"])
 
     def test_valid_empty_table(self):
         self.assert_addresses(HEADER.format(count=0), [])

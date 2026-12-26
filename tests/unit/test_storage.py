@@ -61,7 +61,7 @@ class StorageTests(unittest.TestCase):
             ca = Path(directory) / 'ca.pem'
             ca.write_text('test placeholder')
             values = dict(DB_HOST='example.invalid', DB_PORT='3306', DB_USER='test',
-                          DE_PASS='test', DB_NAME='test', DB_SSL_CA=str(ca))
+                          DB_PASS='test', DB_NAME='test', DB_SSL_CA=str(ca))
             options = mysql_options(values)
             self.assertTrue(options['ssl_verify_cert'])
             self.assertTrue(options['ssl_verify_identity'])
